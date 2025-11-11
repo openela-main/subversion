@@ -56,7 +56,7 @@
 Summary: A Modern Concurrent Version Control System
 Name: subversion
 Version: 1.14.1
-Release: 5%{?dist}
+Release: 7%{?dist}
 License: ASL 2.0
 URL: https://subversion.apache.org/
 Source0: https://downloads.apache.org/subversion/subversion-%{version}.tar.bz2
@@ -75,7 +75,7 @@ Patch5: subversion-1.8.5-swigplWall.patch
 Patch6: subversion-1.14.1-testnoautoprops.patch            
 Patch7: subversion-1.14.1-fixjavatests.patch
 Patch8: subversion-1.14.1-CVE-2022-24070.patch
-
+Patch9: subversion-1.14.1-r1926683.patch
 
 BuildRequires: make
 BuildRequires: autoconf, libtool, texinfo, which, gcc, gcc-c++
@@ -180,8 +180,9 @@ passwords in the KDE Wallet.
 %package -n mod_dav_svn
 Summary: Apache httpd module for Subversion server
 Requires: httpd-mmn = %{_httpd_mmn}
+Conflicts: httpd-core < 2.4.62-5
 Requires: subversion-libs%{?_isa} = %{version}-%{release}
-BuildRequires: httpd-devel >= 2.0.45
+BuildRequires: httpd-devel >= 2.4.62-5
 
 %description -n mod_dav_svn
 The mod_dav_svn package allows access to a Subversion repository
@@ -241,6 +242,7 @@ This package includes supplementary tools for use with Subversion.
 %patch6 -p1 -b .testnoautoprops            
 %patch7 -p1 -b .fixjavatests
 %patch8 -p1 -b .cve24070
+%patch9 -p1 -b .r1926683
 
 :
 : === Building:
@@ -586,6 +588,14 @@ make check-javahl
 %endif
 
 %changelog
+* Thu Jul 10 2025 Joe Orton  <jorton@redhat.com> - 1.14.1-7
+- mod_dav_svn: add conflicts to ensure compatible mod_dav
+  Related: RHEL-79948
+
+* Wed Jul 09 2025 Joe Orton  <jorton@redhat.com> - 1.14.1-6
+- mod_dav_svn: inherit DavBasePath from httpd
+  Resolves: RHEL-79948
+
 * Tue Apr 26 2022 Richard Lescak <rlescak@redhat.com> - 1.14.1-5
 - Fix for CVE-2022-24070 (#2076565)
 
