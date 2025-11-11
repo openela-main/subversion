@@ -1,6 +1,6 @@
 # Disable to avoid all the test suites
 
-%bcond_with tests
+%bcond_without tests
 
 # Disable automatic .la file removal
 %global __brp_remove_la_files %nil
@@ -56,8 +56,8 @@
 
 Summary: A Modern Concurrent Version Control System
 Name: subversion
-Version: 1.14.3
-Release: 8%{?dist}
+Version: 1.14.5
+Release: 3%{?dist}
 License: Apache-2.0
 URL: https://subversion.apache.org/
 Source0: https://downloads.apache.org/subversion/subversion-%{version}.tar.bz2
@@ -74,10 +74,11 @@ Patch3: subversion-1.14.2-soversion.patch
 Patch4: subversion-1.8.0-rubybind.patch
 Patch5: subversion-1.8.5-swigplWall.patch
 Patch6: subversion-1.14.1-testnomagic.patch
-Patch7: subversion-ruby-c99.patch
-Patch8: subversion-1.14.2-modsyms.patch
+Patch7: subversion-1.14.2-modsyms.patch
 # https://bugzilla.redhat.com/show_bug.cgi?id=2255746
-Patch9: subversion-1.14.3-zlib-ng.patch
+Patch8: subversion-1.14.3-zlib-ng.patch
+Patch9: subversion-1.14.5-progenv.patch
+Patch10: subversion-1.14.5-r1926683.patch
 BuildRequires: make
 BuildRequires: autoconf, libtool, texinfo, which, gcc, gcc-c++
 BuildRequires: swig >= 1.3.24, gettext
@@ -183,7 +184,8 @@ passwords in the KDE Wallet.
 Summary: Apache httpd module for Subversion server
 Requires: httpd-mmn = %{_httpd_mmn}
 Requires: subversion-libs%{?_isa} = %{version}-%{release}
-BuildRequires: httpd-devel >= 2.0.45
+BuildRequires: httpd-devel >= 2.4.63-2
+Conflicts: httpd-core < 2.4.63-2
 
 %description -n mod_dav_svn
 The mod_dav_svn package allows access to a Subversion repository
@@ -233,16 +235,7 @@ Requires: subversion-libs%{?_isa} = %{version}-%{release}
 This package includes supplementary tools for use with Subversion.
 
 %prep
-%setup -q
-%patch -P1 -p1 -b .linking
-%patch -P2 -p1 -b .testwarn
-%patch -P3 -p1 -b .soversion
-%patch -P4 -p1 -b .rubybind
-%patch -P5 -p1 -b .swigplWall
-%patch -P6 -p1 -b .testnomagic
-%patch -P7 -p1
-%patch -P8 -p1 -b .modsyms
-%patch -P9 -p1 -b .zlib
+%autosetup -p1 -S gendiff
 
 :
 : === Building:
@@ -464,12 +457,17 @@ export LD_LIBRARY_PATH=$RPM_BUILD_ROOT%{_libdir}
 export MALLOC_PERTURB_=171 MALLOC_CHECK_=3
 export LIBC_FATAL_STDERR_=1
 export PYTHON=%{svn_python}
-if ! make check CLEANUP=yes; then
+
+: Run svnauthz to avoid regeneration during test suite.
+tools/server-side/svnauthz --version || exit 1
+
+if ! make check CLEANUP=yes PARALLEL=${RPM_BUILD_NCPUS}; then
    : Test suite failure.
    cat fails.log
+   cat tests.log
    exit 1
 fi
-if ! make check-swig-pl check-swig-rb; then
+if ! make check-swig-pl; then
    : Swig test failure.
    exit 1
 fi
@@ -479,7 +477,12 @@ if ! make check-swig-py; then
    exit 1
 fi
 %endif
-# check-swig-rb omitted: it runs svnserve
+%if %{with ruby}
+if ! make check-swig-rb; then
+   : Ruby swig test failure.
+   exit 1
+fi
+%endif
 %if %{with java}
 make check-javahl
 %endif
@@ -594,6 +597,20 @@ make check-javahl
 %endif
 
 %changelog
+* Thu Jul 24 2025 Joe Orton  <jorton@redhat.com> - 1.14.5-3
+- mod_dav_svn: inherit DavBasePath from mod_dav
+  Resolves: RHEL-105424
+
+* Wed Jul 09 2025 Joe Orton  <jorton@redhat.com> - 1.14.5-2
+- update to 1.14.5 (#2331047)
+- use %%autosetup
+- enable tests by default again
+- conditionalize Ruby tests (Yaakov Selkowitz)
+
+* Fri Nov 01 2024 Tomas Korbar <tkorbar@redhat.com> - 1.14.4-1
+- Rebase to version 1.14.4
+- Resolves: rhbz#2317222
+
 * Tue Oct 29 2024 Troy Dawson <tdawson@redhat.com> - 1.14.3-8
 - Bump release for October 2024 mass rebuild:
   Resolves: RHEL-64018
